@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Receiving Department — ปัญหาการรับสินค้า</title>
+
+  <!-- Tailwind CSS (CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: { 900:'#0f2340', 800:'#1a3357', 700:'#1e4080', 600:'#2563eb' }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* ── Base ── */
+    *, *::before, *::after { box-sizing: border-box; }
+    body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+
+    /* ── Form controls ── */
+    .f-label  { display:block; font-size:.8125rem; font-weight:600; color:#374151; margin-bottom:.375rem; }
+    .f-input  {
+      width:100%; padding:.625rem .875rem;
+      border:1.5px solid #cbd5e1; border-radius:.625rem;
+      font-size:.875rem; color:#1e293b; background:#fff;
+      transition:border-color .15s, box-shadow .15s;
+    }
+    .f-input:focus  { outline:none; border-color:#3b82f6; box-shadow:0 0 0 3px rgba(59,130,246,.18); }
+    .f-input:read-only { background:#f8fafc; color:#64748b; cursor:default; }
+    .f-input.edit-locked  { background:#f1f5f9; color:#64748b; cursor:not-allowed; border-color:#e2e8f0; }
+    .f-select:disabled    { background:#f1f5f9; color:#64748b; cursor:not-allowed; opacity:1;
+                            background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%239ca3af' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+                            background-repeat:no-repeat; background-position:right .625rem center; background-size:1.25rem; padding-right:2.25rem; }
+    /* ไอคอนล็อกข้างหัว label ตอน edit mode */
+    .label-locked::after  { content:' 🔒'; font-size:.7rem; opacity:.6; }
+    /* wrapper combobox ตอนล็อก */
+    #suppWrap.supp-locked { pointer-events:none; }
+    #suppWrap.supp-locked #suppIn { background:#f1f5f9; color:#64748b; cursor:not-allowed; border-color:#e2e8f0; }
+    .f-select {
+      width:100%; padding:.625rem .875rem;
+      border:1.5px solid #cbd5e1; border-radius:.625rem;
+      font-size:.875rem; color:#1e293b; background:#fff;
+      transition:border-color .15s, box-shadow .15s;
+      appearance:none;
+      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+      background-repeat:no-repeat; background-position:right .625rem center; background-size:1.25rem;
+      padding-right:2.25rem;
+    }
+    .f-select:focus { outline:none; border-color:#3b82f6; box-shadow:0 0 0 3px rgba(59,130,246,.18); }
+
+    /* ── Buttons ── */
+    .btn-save {
+      display:inline-flex; align-items:center; gap:.5rem;
+      background:#059669; color:#fff; font-weight:700;
+      padding:.75rem 2rem; border-radius:.75rem; border:none; cursor:pointer;
+      font-size:.9375rem; letter-spacing:.01em;
+      box-shadow:0 4px 14px rgba(5,150,105,.35);
+      transition:background .2s, transform .15s, box-shadow .2s;
+    }
+    .btn-save:hover { background:#047857; transform:translateY(-1px); box-shadow:0 6px 20px rgba(5,150,105,.4); }
+    .btn-save:disabled { background:#6b7280; cursor:not-allowed; transform:none; box-shadow:none; }
+    .btn-gray   { display:inline-flex; align-items:center; gap:.5rem; background:#f1f5f9; color:#475569; font-weight:600; padding:.625rem 1.25rem; border-radius:.625rem; border:none; cursor:pointer; transition:background .15s; font-size:.875rem; }
+    .btn-gray:hover   { background:#e2e8f0; }
+    .btn-outline { display:inline-flex; align-items:center; gap:.5rem; background:transparent; color:#2563eb; font-weight:600; padding:.625rem 1.25rem; border-radius:.625rem; border:1.5px solid #2563eb; cursor:pointer; transition:all .15s; font-size:.875rem; }
+    .btn-outline:hover { background:#2563eb; color:#fff; }
+
+    /* ── Combobox ── */
+    .combo-dropdown {
+      position:absolute; top:calc(100% + 4px); left:0; right:0; z-index:50;
+      background:#fff; border:1.5px solid #3b82f6; border-radius:.75rem;
+      box-shadow:0 10px 30px rgba(0,0,0,.14);
+      max-height:216px; overflow-y:auto; display:none;
+    }
+    .combo-dropdown.open { display:block; }
+    .combo-opt { padding:.625rem 1rem; font-size:.875rem; color:#1e293b; cursor:pointer; border-bottom:1px solid #f1f5f9; transition:background .1s; }
+    .combo-opt:last-child { border-bottom:none; }
+    .combo-opt:hover, .combo-opt.hi { background:#eff6ff; }
+    .combo-empty { padding:.75rem 1rem; font-size:.8125rem; color:#94a3b8; text-align:center; }
+
+    /* ── Table ── */
+    .tbl-wrap { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; font-size:.8125rem; }
+    thead { background:linear-gradient(135deg,#0f2340,#1e3a5f); color:#fff; position:sticky; top:0; }
+    thead th { padding:.75rem 1rem; text-align:left; font-weight:600; white-space:nowrap; }
+    tbody tr { border-bottom:1px solid #f1f5f9; transition:background .12s; }
+    tbody tr:nth-child(even) { background:#f8fafc; }
+    tbody tr:hover { background:#eff6ff; }
+    tbody td { padding:.625rem 1rem; vertical-align:middle; }
+
+    /* ── Toast ── */
+    @keyframes slideInRight { from{transform:translateX(110%);opacity:0} to{transform:translateX(0);opacity:1} }
+    .toast-item { animation:slideInRight .3s ease; }
+
+    /* ── Badge ── */
+    .badge { display:inline-flex; align-items:center; padding:.2rem .6rem; border-radius:9999px; font-size:.6875rem; font-weight:700; white-space:nowrap; }
+
+    /* ── Draft indicator blink ── */
+    @keyframes fadePulse { 0%,100%{opacity:1} 50%{opacity:.45} }
+    .draft-pulse { animation:fadePulse 2s ease infinite; }
+
+    /* ── Edit mode banner ── */
+    #editBanner {
+      display:none;
+      background:linear-gradient(90deg,#fef3c7,#fde68a);
+      border:1.5px solid #f59e0b;
+      border-radius:.875rem;
+      padding:.875rem 1.25rem;
+      align-items:center; gap:.75rem;
+    }
+    #editBanner.show { display:flex; }
+
+    /* ── Btn update ── */
+    .btn-update {
+      display:inline-flex; align-items:center; gap:.5rem;
+      background:#d97706; color:#fff; font-weight:700;
+      padding:.75rem 2rem; border-radius:.75rem; border:none; cursor:pointer;
+      font-size:.9375rem; letter-spacing:.01em;
+      box-shadow:0 4px 14px rgba(217,119,6,.35);
+      transition:background .2s, transform .15s, box-shadow .2s;
+    }
+    .btn-update:hover { background:#b45309; transform:translateY(-1px); box-shadow:0 6px 20px rgba(217,119,6,.4); }
+    .btn-update:disabled { background:#6b7280; cursor:not-allowed; transform:none; box-shadow:none; }
+
+    /* ── Edit row button ── */
+    .btn-edit-row {
+      display:inline-flex; align-items:center; gap:.3rem;
+      background:#dbeafe; color:#1d4ed8; font-weight:700;
+      padding:.35rem .8rem; border-radius:.5rem; border:1.5px solid #93c5fd;
+      cursor:pointer; font-size:.75rem; white-space:nowrap;
+      line-height:1.2; font-family:inherit;
+      transition:background .15s, color .15s, border-color .15s;
+    }
+    .btn-edit-row:hover { background:#1d4ed8; color:#fff; border-color:#1d4ed8; }
+  </style>
+</head>
+<body class="bg-slate-100 min-h-screen text-slate-800">
+
+<!-- ══════════════ TOAST ══════════════ -->
+<div id="toastBox" class="fixed top-4 right-4 z-[999] flex flex-col gap-2.5 pointer-events-none w-80"></div>
+
+<!-- ══════════════ HEADER ══════════════ -->
+<header class="sticky top-0 z-40 bg-gradient-to-r from-[#0f2340] via-[#1a3357] to-[#1e4080] text-white shadow-xl">
+  <div class="max-w-screen-xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
+    <!-- Logo -->
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-10 h-10 rounded-xl bg-white/15 flex-shrink-0 flex items-center justify-center text-2xl select-none">🏭</div>
+      <div class="min-w-0">
+        <h1 class="text-base font-extrabold tracking-wide leading-tight">Receiving Department</h1>
+        <p class="text-blue-200 text-[11px] leading-tight mt-0.5">ระบบบันทึกปัญหาการรับสินค้า</p>
+      </div>
+    </div>
+    <!-- Status -->
+    <div id="statusPill" class="flex items-center gap-2 text-xs bg-white/10 px-3 py-1.5 rounded-full flex-shrink-0 select-none">
+      <span id="statusDot" class="w-2 h-2 rounded-full bg-yellow-400 flex-shrink-0" style="animation:fadePulse 1.5s ease infinite"></span>
+      <span id="statusTxt">กำลังเชื่อมต่อ…</span>
+    </div>
+  </div>
+</header>
+
+<!-- ══════════════ MAIN ══════════════ -->
+<main class="max-w-screen-xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+  <!-- ──── FORM CARD ──── -->
+  <section class="bg-white rounded-2xl shadow-lg overflow-hidden">
+
+    <!-- Card Header -->
+    <div class="bg-gradient-to-r from-blue-50 to-slate-50 border-b border-slate-200 px-6 py-4 flex flex-wrap items-center gap-2">
+      <span class="text-xl">📋</span>
+      <div>
+        <h2 class="text-sm font-extrabold text-blue-900 leading-tight">ฟอร์มรับเข้าสินค้า (Inbound Form)</h2>
+        <p class="text-[11px] text-slate-500 mt-0.5">ช่องที่มี <span class="text-red-500 font-bold">*</span> จำเป็นต้องกรอก</p>
+      </div>
+      <div class="ml-auto">
+        <span id="draftBadge" class="hidden text-[11px] text-amber-600 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full draft-pulse">💾 บันทึกร่างอัตโนมัติ</span>
+      </div>
+    </div>
+
+    <div class="p-5 sm:p-6 space-y-4">
+
+      <!-- ── Edit Mode Banner ── -->
+      <div id="editBanner">
+        <span class="text-xl flex-shrink-0">✏️</span>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-bold text-amber-900">กำลังแก้ไขข้อมูล</p>
+          <p class="text-xs text-amber-700 mt-0.5">รหัสใบรับสินค้า: <span id="editCodeLabel" class="font-mono font-semibold"></span> — แก้ไขข้อมูลในฟอร์มแล้วกด "อัปเดตข้อมูล"</p>
+        </div>
+        <button onclick="cancelEdit()" class="flex-shrink-0 text-xs font-semibold text-amber-800 bg-amber-100 hover:bg-amber-200 border border-amber-300 px-3 py-1.5 rounded-lg transition-colors">
+          ✕ ยกเลิก
+        </button>
+      </div>
+
+      <!-- ── Row 1: สาขา · รหัสใบรับ · วันที่ ── -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+
+        <div>
+          <label id="labelBranch" class="f-label">สาขา <span class="text-red-500">*</span></label>
+          <select id="branchSel" class="f-select" onchange="saveDraft()">
+            <option value="">— เลือกสาขา —</option>
+            <option value="KK">KK — สาขาขอนแก่น</option>
+            <option value="AN">AN — สาขาอำนาจ</option>
+            <option value="CH">CH — สาขาชยางกูร</option>
+            <option value="TT">TT — สาขาทัพไท</option>
+            <option value="WR">WR — สาขาวาริน</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="f-label">รหัสใบรับสินค้า</label>
+          <input id="receiptCode" type="text" class="f-input" readonly placeholder="กำลังสร้างรหัส…" />
+        </div>
+
+        <div>
+          <label class="f-label">วันที่รับเข้า</label>
+          <input id="receiptDate" type="date" class="f-input" onchange="saveDraft()" />
+        </div>
+
+      </div>
+
+      <!-- ── Row 2: เลขที่บิล · Supplier ── -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+        <div>
+          <label id="labelInvoice" class="f-label">เลขที่บิล (Invoice) <span class="text-red-500">*</span></label>
+          <input id="invoiceIn" type="text" class="f-input" placeholder="เช่น INV-2026-00123" oninput="saveDraft()" />
+        </div>
+
+        <div>
+          <label id="labelSupp" class="f-label">
+            Supplier (ผู้จำหน่าย)
+            <span id="suppCount" class="ml-1.5 text-[11px] bg-blue-100 text-blue-700 font-semibold px-2 py-0.5 rounded-full">0</span>
+          </label>
+          <div class="relative" id="suppWrap">
+            <input id="suppIn" type="text" class="f-input pr-8" placeholder="🔍 พิมพ์ชื่อหรือรหัส Supplier…" autocomplete="off"
+                   oninput="onSuppInput(this.value)" onfocus="openSuppDrop()" />
+            <button id="suppClr" onclick="clearSupp()" title="ล้าง"
+                    class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-lg leading-none hidden select-none">✕</button>
+            <input id="suppVal" type="hidden" />
+            <div id="suppDrop" class="combo-dropdown"></div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ── Row 3: หัวข้อปัญหา · จัดซื้อ · หมวด ── -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+
+        <div>
+          <label class="f-label">หัวข้อปัญหา <span class="text-red-500">*</span></label>
+          <select id="problemSel" class="f-select" onchange="saveDraft()">
+            <option value="">— เลือกหัวข้อปัญหา —</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="f-label">จัดซื้อ</label>
+          <select id="ownerSel" class="f-select" onchange="saveDraft()">
+            <option value="">— เลือกจัดซื้อ —</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="f-label">หมวด (หมวดสินค้า)</label>
+          <select id="catSel" class="f-select" onchange="saveDraft()">
+            <option value="">— เลือกหมวด —</option>
+          </select>
+        </div>
+
+      </div>
+
+      <!-- ── Row 4: ประเภทสินค้า · หมายเหตุ ── -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+        <div>
+          <label class="f-label">ประเภทสินค้า</label>
+          <input id="prodTypeIn" type="text" class="f-input" placeholder="ระบุประเภทสินค้า" oninput="saveDraft()" />
+        </div>
+
+        <div>
+          <label class="f-label">หมายเหตุ (Remark)</label>
+          <input id="remarkIn" type="text" class="f-input" placeholder="หมายเหตุเพิ่มเติม (ถ้ามี)" oninput="saveDraft()" />
+        </div>
+
+      </div>
+
+      <!-- ── Row 5: การดำเนินการ ── -->
+      <div>
+        <label class="f-label">การดำเนินการ</label>
+        <textarea id="actionIn" rows="3" class="f-input resize-none"
+                  placeholder="อธิบายการดำเนินการที่ทำหรือจะทำ…" oninput="saveDraft()"></textarea>
+      </div>
+
+      <!-- ── Action Bar ── -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
+        <button class="btn-gray" onclick="resetForm()">🔄 ล้างฟอร์ม</button>
+        <div class="flex flex-wrap gap-2.5">
+          <button class="btn-outline" onclick="exportCSV()">📊 Export CSV</button>
+          <!-- Save mode -->
+          <button id="saveBtn" class="btn-save" onclick="saveRecord()">💾 บันทึกรายงานปัญหา</button>
+          <!-- Update mode (แสดงแทน saveBtn เมื่ออยู่ใน edit mode) -->
+          <button id="updateBtn" class="btn-update hidden" onclick="saveRecord()">✏️ อัปเดตข้อมูล</button>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ──── HISTORY TABLE ──── -->
+  <section class="bg-white rounded-2xl shadow-lg overflow-hidden">
+
+    <!-- Table Header -->
+    <div class="bg-gradient-to-r from-blue-50 to-slate-50 border-b border-slate-200 px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="text-xl">📜</span>
+        <div>
+          <h2 class="text-sm font-extrabold text-blue-900 leading-tight">ตารางประวัติการแจ้งปัญหาล่าสุด</h2>
+          <p id="tblSubtitle" class="text-[11px] text-slate-500 mt-0.5">กำลังโหลด…</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Branch Filter -->
+        <select id="fBranch" onchange="renderTable()" class="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-300 bg-white">
+          <option value="">ทุกสาขา</option>
+          <option value="KK">KK - ขอนแก่น</option>
+          <option value="AN">AN - อำนาจ</option>
+          <option value="CH">CH - ชยางกูร</option>
+          <option value="TT">TT - ทัพไท</option>
+          <option value="WR">WR - วาริน</option>
+        </select>
+        <!-- Search -->
+        <input id="fSearch" type="text" placeholder="🔍 ค้นหา…" oninput="renderTable()"
+               class="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-300 w-36" />
+        <!-- Refresh -->
+        <button onclick="refreshHistory(true)"
+                class="text-xs font-semibold text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg transition-colors">
+          🔄 รีเฟรช
+        </button>
+      </div>
+    </div>
+
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="w-8">#</th>
+            <th>รหัสใบรับ</th>
+            <th>วันที่รับเข้า</th>
+            <th>สาขา</th>
+            <th>เลขที่บิล</th>
+            <th>Supplier</th>
+            <th>หัวข้อปัญหา</th>
+            <th>จัดซื้อ</th>
+            <th>หมวด</th>
+            <th>ประเภทสินค้า</th>
+            <th>หมายเหตุ</th>
+            <th>การดำเนินการ</th>
+            <th>วันที่บันทึก</th>
+            <th class="text-center">จัดการ</th>
+          </tr>
+        </thead>
+        <tbody id="tblBody">
+          <tr>
+            <td colspan="14" class="py-16 text-center text-slate-400">
+              <div class="text-4xl mb-3">📦</div>
+              <p class="text-sm">กำลังโหลดข้อมูล…</p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+  </section>
+
+</main>
+
+<!-- ══════════════ JAVASCRIPT ══════════════ -->
+<script>
+/* ── CONSTANTS ─────────────────────────────── */
+const BRANCH = { KK:'ขอนแก่น', AN:'อำนาจ', CH:'ชยางกูร', TT:'ทัพไท', WR:'วาริน' };
+const BCOL   = {
+  KK:'bg-blue-100 text-blue-800', AN:'bg-violet-100 text-violet-800',
+  CH:'bg-emerald-100 text-emerald-800', TT:'bg-amber-100 text-amber-800',
+  WR:'bg-rose-100 text-rose-800',
+};
+
+/* ── APP STATE ──────────────────────────────── */
+const S = {
+  suppliers:   [],
+  history:     JSON.parse(localStorage.getItem('rd_hist') || '[]'),
+  saving:      false,
+  draftTimer:  null,
+  // Edit mode
+  editMode:     false,
+  editCode:     null,   // รหัสใบรับสินค้าที่กำลังแก้ไข
+  editLogDate:  null,   // วันที่บันทึกเดิม (เก็บไว้ไม่ให้หาย)
+  editSheetRow: null,   // เลขแถวจริงใน Google Sheets (ถ้าทราบ)
+};
+
+/* ── INIT ───────────────────────────────────── */
+document.addEventListener('DOMContentLoaded', () => {
+  // วันที่วันนี้
+  document.getElementById('receiptDate').value = todayISO();
+
+  // คืนค่าสาขาล่าสุดที่เคยเลือก
+  const lastBranch = localStorage.getItem('rd_last_branch');
+  if (lastBranch) document.getElementById('branchSel').value = lastBranch;
+
+  // กู้คืน draft text fields ก่อน
+  restoreDraftText();
+
+  // Render history จาก cache ทันที
+  renderTable();
+
+  // โหลดจาก server
+  loadDropdowns();
+  loadNextCode();
+  refreshHistory(false);
+
+  // ปิด dropdown เมื่อคลิกนอก
+  document.addEventListener('click', e => {
+    if (!document.getElementById('suppWrap').contains(e.target))
+      document.getElementById('suppDrop').classList.remove('open');
+  });
+
+  // Event delegation สำหรับปุ่มแก้ไขในตาราง
+  document.getElementById('tblBody').addEventListener('click', e => {
+    const btn = e.target.closest('.btn-edit-row');
+    if (!btn) return;
+    const code = btn.getAttribute('data-code');
+    if (code) editRow(code);
+  });
+});
+
+/* ── API: DROPDOWNS ─────────────────────────── */
+async function loadDropdowns() {
+  setStatus('loading');
+  try {
+    const res  = await fetch('/api/dropdowns');
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+
+    fillSel('problemSel', data.problems   || []);
+    fillSel('ownerSel',   data.owners     || []);
+    fillSel('catSel',     data.categories || []);
+
+    S.suppliers = (data.suppliers || []).filter(Boolean);
+    document.getElementById('suppCount').textContent = S.suppliers.length + ' รายการ';
+
+    setStatus('ok');
+
+    // กู้คืน select values หลัง dropdown โหลดแล้ว
+    restoreDraftSelects();
+  } catch(e) {
+    setStatus('error');
+    toast('❌ โหลด Dropdown ไม่ได้: ' + e.message, 'error');
+  }
+}
+
+/* ── API: NEXT CODE ─────────────────────────── */
+async function loadNextCode() {
+  try {
+    const res  = await fetch('/api/next-code');
+    const data = await res.json();
+    document.getElementById('receiptCode').value = data.code || fallbackCode();
+  } catch {
+    document.getElementById('receiptCode').value = fallbackCode();
+  }
+}
+
+function fallbackCode() {
+  const yr   = new Date().getFullYear();
+  const hist = S.history;
+  let max = 0;
+  hist.forEach(r => {
+    const c = r['รหัสใบรับสินค้า'] || r.receiptCode || '';
+    if (c.startsWith('GR-' + yr + '-')) {
+      const n = parseInt(c.split('-')[2]) || 0;
+      if (n > max) max = n;
+    }
+  });
+  return `GR-${yr}-${String(max+1).padStart(3,'0')}`;
+}
+
+/* ── API: HISTORY ───────────────────────────── */
+async function refreshHistory(showToastMsg = true) {
+  document.getElementById('tblSubtitle').textContent = 'กำลังโหลดข้อมูลจาก Google Sheets…';
+  try {
+    const res     = await fetch('/api/history');
+    const records = await res.json();
+    S.history = records;
+    localStorage.setItem('rd_hist', JSON.stringify(records));
+    renderTable();
+    const ts = new Date().toLocaleTimeString('th-TH');
+    document.getElementById('tblSubtitle').textContent = `${records.length} รายการ · อัปเดต ${ts}`;
+    if (showToastMsg) toast('🔄 โหลดข้อมูลสำเร็จ', 'success');
+  } catch(e) {
+    renderTable();
+    document.getElementById('tblSubtitle').textContent =
+      `แสดงข้อมูลจาก Cache (${S.history.length} รายการ) · ไม่สามารถเชื่อมต่อ Server`;
+    if (showToastMsg) toast('⚠️ โหลดจาก Server ไม่ได้ — ใช้ข้อมูล Cache แทน', 'warning');
+  }
+}
+
+/* ── API: SAVE / UPDATE ─────────────────────── */
+async function saveRecord() {
+  if (S.saving) return;
+
+  const branch  = get('branchSel');
+  const invoice = get('invoiceIn').trim();
+  const problem = get('problemSel');
+
+  if (!branch)  { toast('⚠️ กรุณาเลือกสาขา', 'error');        return; }
+  if (!invoice) { toast('⚠️ กรุณากรอกเลขที่บิล', 'error');    return; }
+  if (!problem) { toast('⚠️ กรุณาเลือกหัวข้อปัญหา', 'error'); return; }
+
+  const payload = {
+    receiptCode: get('receiptCode'),
+    date:        get('receiptDate'),
+    branch,
+    invoice,
+    supplier:    get('suppVal') || get('suppIn').trim(),
+    problem,
+    owner:       get('ownerSel'),
+    category:    get('catSel'),
+    productType: get('prodTypeIn').trim(),
+    remark:      get('remarkIn').trim(),
+    action:      get('actionIn').trim(),
+  };
+
+  // ──────── Edit mode: UPDATE ────────
+  if (S.editMode) {
+    payload.logDate  = S.editLogDate  || '';   // คง วันที่บันทึก เดิม
+    if (S.editSheetRow) payload.sheetRow = S.editSheetRow;  // ส่ง row index เพื่อ update เร็วขึ้น
+
+    S.saving = true;
+    const btn = document.getElementById('updateBtn');
+    btn.disabled = true;
+    btn.innerHTML =
+      `<svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/>
+       </svg> กำลังอัปเดต…`;
+
+    try {
+      const res  = await fetch('/api/update_data', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify(payload),
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        // อัปเดต local cache
+        const idx = S.history.findIndex(
+          r => (r['รหัสใบรับสินค้า'] || r.receiptCode || '') === payload.receiptCode
+        );
+        const updatedRec = {
+          'รหัสใบรับสินค้า':       payload.receiptCode,
+          'วันที่รับเข้า':          payload.date,
+          'สาขา':                 payload.branch,
+          'เลขที่บิล (Invoice)':   payload.invoice,
+          'Supplier (ผู้จำหน่าย)': payload.supplier,
+          'หัวข้อปัญหา':           payload.problem,
+          'จัดซื้อ':               payload.owner,
+          'หมวด':                 payload.category,
+          'ประเภทสินค้า':          payload.productType,
+          'หมายเหตุ':              payload.remark,
+          'การดำเนินการ':          payload.action,
+          'วันที่บันทึก':           payload.logDate,
+        };
+        if (idx !== -1) S.history[idx] = updatedRec;
+        else S.history.unshift(updatedRec);
+        localStorage.setItem('rd_hist', JSON.stringify(S.history));
+
+        toast(`✅ แก้ไขข้อมูลสำเร็จ! (${payload.receiptCode})`, 'success');
+        if (payload.branch) localStorage.setItem('rd_last_branch', payload.branch);
+        cancelEdit();      // ล้างฟอร์ม + ออก edit mode
+        loadNextCode();
+        refreshHistory(false);
+      } else {
+        toast('❌ ' + (data.error || 'เกิดข้อผิดพลาด'), 'error');
+      }
+    } catch(e) {
+      toast('❌ ไม่สามารถเชื่อมต่อ Server ได้: ' + e.message, 'error');
+    } finally {
+      S.saving = false;
+      btn.disabled = false;
+      btn.innerHTML = '✏️ อัปเดตข้อมูล';
+    }
+    return;
+  }
+
+  // ──────── Normal mode: SAVE ────────
+  S.saving = true;
+  const btn = document.getElementById('saveBtn');
+  btn.disabled = true;
+  btn.innerHTML =
+    `<svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+       <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+       <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/>
+     </svg> กำลังบันทึก…`;
+
+  try {
+    const res  = await fetch('/api/save', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify(payload),
+    });
+    const data = await res.json();
+
+    if (data.success) {
+      const localRec = {
+        'รหัสใบรับสินค้า':       payload.receiptCode,
+        'วันที่รับเข้า':          payload.date,
+        'สาขา':                 payload.branch,
+        'เลขที่บิล (Invoice)':   payload.invoice,
+        'Supplier (ผู้จำหน่าย)': payload.supplier,
+        'หัวข้อปัญหา':           payload.problem,
+        'จัดซื้อ':               payload.owner,
+        'หมวด':                 payload.category,
+        'ประเภทสินค้า':          payload.productType,
+        'หมายเหตุ':              payload.remark,
+        'การดำเนินการ':          payload.action,
+        'วันที่บันทึก':           new Date().toLocaleString('th-TH'),
+      };
+      S.history.unshift(localRec);
+      localStorage.setItem('rd_hist', JSON.stringify(S.history));
+
+      localStorage.removeItem('rd_draft');
+      document.getElementById('draftBadge').classList.add('hidden');
+
+      toast(`✅ บันทึกสำเร็จ! (${payload.receiptCode})`, 'success');
+      if (payload.branch) localStorage.setItem('rd_last_branch', payload.branch);
+      resetForm();
+      loadNextCode();
+      renderTable();
+    } else {
+      toast('❌ ' + (data.error || 'เกิดข้อผิดพลาด'), 'error');
+    }
+  } catch(e) {
+    toast('❌ ไม่สามารถเชื่อมต่อ Server ได้: ' + e.message, 'error');
+  } finally {
+    S.saving = false;
+    btn.disabled = false;
+    btn.innerHTML = '💾 บันทึกรายงานปัญหา';
+  }
+}
+
+/* ── FORM HELPERS ───────────────────────────── */
+function get(id)     { return document.getElementById(id)?.value ?? ''; }
+function todayISO()  { return new Date().toISOString().split('T')[0]; }
+
+function fillSel(id, opts) {
+  const sel = document.getElementById(id);
+  const cur = sel.value;
+  while (sel.options.length > 1) sel.remove(1);
+  opts.forEach(o => sel.add(new Option(o, o)));
+  if (cur) sel.value = cur;
+}
+
+function resetForm() {
+  ['problemSel','ownerSel','catSel'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  ['invoiceIn','prodTypeIn','remarkIn','actionIn'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('suppIn').value  = '';
+  document.getElementById('suppVal').value = '';
+  document.getElementById('suppClr').classList.add('hidden');
+  document.getElementById('suppDrop').classList.remove('open');
+  document.getElementById('receiptDate').value = todayISO();
+  localStorage.removeItem('rd_draft');
+  document.getElementById('draftBadge').classList.add('hidden');
+  // คืนค่าสาขาล่าสุดที่เคยเลือก
+  const lastBranch = localStorage.getItem('rd_last_branch');
+  if (lastBranch) document.getElementById('branchSel').value = lastBranch;
+  // ออกจาก edit mode ถ้ายังอยู่
+  _exitEditMode();
+}
+
+/* ── EDIT MODE HELPERS ──────────────────────── */
+function _enterEditMode(code, logDate, sheetRow) {
+  S.editMode     = true;
+  S.editCode     = code;
+  S.editLogDate  = logDate;
+  S.editSheetRow = sheetRow || null;
+  document.getElementById('editBanner').classList.add('show');
+  document.getElementById('editCodeLabel').textContent = code;
+  document.getElementById('saveBtn').classList.add('hidden');
+  document.getElementById('updateBtn').classList.remove('hidden');
+  document.getElementById('receiptCode').value = code;
+
+  // ── ล็อกช่องที่ห้ามแก้ไข ──
+  // สาขา
+  document.getElementById('branchSel').disabled = true;
+  document.getElementById('labelBranch').classList.add('label-locked');
+  // เลขที่บิล
+  document.getElementById('invoiceIn').readOnly = true;
+  document.getElementById('invoiceIn').classList.add('edit-locked');
+  document.getElementById('labelInvoice').classList.add('label-locked');
+  // Supplier combobox
+  document.getElementById('suppWrap').classList.add('supp-locked');
+  document.getElementById('suppClr').classList.add('hidden');
+  document.getElementById('suppDrop').classList.remove('open');
+  document.getElementById('labelSupp').classList.add('label-locked');
+}
+
+function _exitEditMode() {
+  S.editMode     = false;
+  S.editCode     = null;
+  S.editLogDate  = null;
+  S.editSheetRow = null;
+  document.getElementById('editBanner').classList.remove('show');
+  document.getElementById('saveBtn').classList.remove('hidden');
+  document.getElementById('updateBtn').classList.add('hidden');
+
+  // ── ปลดล็อกช่องทั้งหมด ──
+  // สาขา
+  document.getElementById('branchSel').disabled = false;
+  document.getElementById('labelBranch').classList.remove('label-locked');
+  // เลขที่บิล
+  document.getElementById('invoiceIn').readOnly = false;
+  document.getElementById('invoiceIn').classList.remove('edit-locked');
+  document.getElementById('labelInvoice').classList.remove('label-locked');
+  // Supplier combobox
+  document.getElementById('suppWrap').classList.remove('supp-locked');
+  document.getElementById('labelSupp').classList.remove('label-locked');
+}
+
+function cancelEdit() {
+  _exitEditMode();
+  // ล้างฟอร์ม (ไม่ recursive — ไม่ต้องเรียก resetForm ซ้ำ เพราะ resetForm เรียก _exitEditMode)
+  ['problemSel','ownerSel','catSel'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  ['invoiceIn','prodTypeIn','remarkIn','actionIn'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('suppIn').value  = '';
+  document.getElementById('suppVal').value = '';
+  document.getElementById('suppClr').classList.add('hidden');
+  document.getElementById('suppDrop').classList.remove('open');
+  document.getElementById('receiptDate').value = todayISO();
+  localStorage.removeItem('rd_draft');
+  document.getElementById('draftBadge').classList.add('hidden');
+  const lastBranch = localStorage.getItem('rd_last_branch');
+  if (lastBranch) document.getElementById('branchSel').value = lastBranch;
+  loadNextCode();
+  renderTable();
+  // เลื่อนขึ้นไปที่ฟอร์ม
+  document.querySelector('section').scrollIntoView({ behavior:'smooth' });
+}
+
+function editRow(receiptCode) {
+  // หาข้อมูลจาก history cache
+  const r = S.history.find(
+    rec => (rec['รหัสใบรับสินค้า'] || rec.receiptCode || '') === receiptCode
+  );
+  if (!r) { toast('⚠️ ไม่พบข้อมูลในระบบ', 'error'); return; }
+
+  // เติมข้อมูลลงฟอร์ม
+  document.getElementById('receiptCode').value  = r['รหัสใบรับสินค้า']       || r.receiptCode  || '';
+  document.getElementById('receiptDate').value  = r['วันที่รับเข้า']          || r.date         || '';
+  document.getElementById('branchSel').value    = r['สาขา']                  || r.branch       || '';
+  document.getElementById('invoiceIn').value    = r['เลขที่บิล (Invoice)']   || r.invoice      || '';
+  document.getElementById('problemSel').value   = r['หัวข้อปัญหา']           || r.problem      || '';
+  document.getElementById('ownerSel').value     = r['จัดซื้อ']               || r.owner        || '';
+  document.getElementById('catSel').value       = r['หมวด']                  || r.category     || '';
+  document.getElementById('prodTypeIn').value   = r['ประเภทสินค้า']          || r.productType  || '';
+  document.getElementById('remarkIn').value     = r['หมายเหตุ']              || r.remark       || '';
+  document.getElementById('actionIn').value     = r['การดำเนินการ']          || r.action       || '';
+
+  // Supplier combobox
+  const sup = r['Supplier (ผู้จำหน่าย)'] || r.supplier || '';
+  document.getElementById('suppIn').value  = sup;
+  document.getElementById('suppVal').value = sup;
+  document.getElementById('suppClr').classList.toggle('hidden', !sup);
+
+  // คำนวณ sheetRow จากตำแหน่งใน S.history
+  // S.history เรียงใหม่→เก่า (reversed) → index 0 = แถวสุดท้ายใน sheet
+  // sheet row = total_records - historyIndex + 1 (บวก 1 สำหรับ header row)
+  const histIdx  = S.history.findIndex(
+    rec => (rec['รหัสใบรับสินค้า'] || rec.receiptCode || '') === receiptCode
+  );
+  const sheetRow = histIdx !== -1 ? (S.history.length - histIdx + 1) : null;
+
+  // เข้า edit mode
+  const logDate = r['วันที่บันทึก'] || '';
+  _enterEditMode(receiptCode, logDate, sheetRow);
+
+  // เลื่อนขึ้นไปที่ฟอร์ม
+  document.querySelector('section').scrollIntoView({ behavior:'smooth' });
+  toast(`✏️ โหลดข้อมูล ${receiptCode} เรียบร้อย — แก้ไขแล้วกด "อัปเดตข้อมูล"`, 'info');
+}
+
+/* ── DRAFT (Auto-save) ──────────────────────── */
+function saveDraft() {
+  clearTimeout(S.draftTimer);
+  S.draftTimer = setTimeout(() => {
+    const draft = {
+      branch:      get('branchSel'),
+      invoice:     get('invoiceIn'),
+      suppIn:      get('suppIn'),
+      suppVal:     get('suppVal'),
+      problem:     get('problemSel'),
+      owner:       get('ownerSel'),
+      category:    get('catSel'),
+      prodType:    get('prodTypeIn'),
+      remark:      get('remarkIn'),
+      action:      get('actionIn'),
+      date:        get('receiptDate'),
+    };
+    const hasData = Object.values(draft).some(v => v);
+    if (hasData) {
+      localStorage.setItem('rd_draft', JSON.stringify(draft));
+      const badge = document.getElementById('draftBadge');
+      badge.classList.remove('hidden');
+      badge.textContent = '💾 บันทึกร่างอัตโนมัติ ' + new Date().toLocaleTimeString('th-TH', {hour:'2-digit',minute:'2-digit'});
+    }
+  }, 600);
+}
+
+function restoreDraftText() {
+  const d = JSON.parse(localStorage.getItem('rd_draft') || 'null');
+  if (!d) return;
+  if (d.invoice)   document.getElementById('invoiceIn').value   = d.invoice;
+  if (d.suppIn)    document.getElementById('suppIn').value      = d.suppIn;
+  if (d.suppVal)   document.getElementById('suppVal').value     = d.suppVal;
+  if (d.prodType)  document.getElementById('prodTypeIn').value  = d.prodType;
+  if (d.remark)    document.getElementById('remarkIn').value    = d.remark;
+  if (d.action)    document.getElementById('actionIn').value    = d.action;
+  if (d.date)      document.getElementById('receiptDate').value = d.date;
+  if (d.suppIn)    document.getElementById('suppClr').classList.remove('hidden');
+  const badge = document.getElementById('draftBadge');
+  badge.classList.remove('hidden');
+  badge.textContent = '💾 พบร่างที่บันทึกไว้ — กู้คืนแล้ว';
+}
+
+function restoreDraftSelects() {
+  const d = JSON.parse(localStorage.getItem('rd_draft') || 'null');
+  if (!d) return;
+  if (d.branch)   document.getElementById('branchSel').value  = d.branch;
+  if (d.problem)  document.getElementById('problemSel').value = d.problem;
+  if (d.owner)    document.getElementById('ownerSel').value   = d.owner;
+  if (d.category) document.getElementById('catSel').value     = d.category;
+}
+
+/* ── SUPPLIER COMBOBOX ──────────────────────── */
+function onSuppInput(q) {
+  document.getElementById('suppVal').value = q;
+  document.getElementById('suppClr').classList.toggle('hidden', !q);
+  renderSuppDrop(q);
+  saveDraft();
+}
+
+function openSuppDrop() {
+  if (S.editMode) return;   // ล็อกอยู่ — ไม่เปิด dropdown
+  renderSuppDrop(document.getElementById('suppIn').value);
+}
+
+function renderSuppDrop(q) {
+  const drop = document.getElementById('suppDrop');
+  const qL   = (q || '').toLowerCase().trim();
+  const list  = qL
+    ? S.suppliers.filter(s => s.toLowerCase().includes(qL))
+    : S.suppliers.slice(0, 40);
+
+  if (!list.length) {
+    drop.innerHTML = '<div class="combo-empty">ไม่พบรายชื่อที่ค้นหา</div>';
+    drop.classList.add('open');
+    return;
+  }
+
+  drop.innerHTML = list.map(s => {
+    const safe = esc(s);
+    const hl   = qL
+      ? safe.replace(new RegExp(`(${escRe(qL)})`, 'gi'), '<mark class="bg-yellow-200 rounded-sm not-italic">$1</mark>')
+      : safe;
+    return `<div class="combo-opt" onmousedown="pickSupp('${safe.replace(/'/g,"&#39;")}')">${hl}</div>`;
+  }).join('');
+  drop.classList.add('open');
+}
+
+function pickSupp(val) {
+  document.getElementById('suppIn').value  = val;
+  document.getElementById('suppVal').value = val;
+  document.getElementById('suppDrop').classList.remove('open');
+  document.getElementById('suppClr').classList.remove('hidden');
+  saveDraft();
+}
+
+function clearSupp() {
+  document.getElementById('suppIn').value  = '';
+  document.getElementById('suppVal').value = '';
+  document.getElementById('suppClr').classList.add('hidden');
+  document.getElementById('suppDrop').classList.remove('open');
+  document.getElementById('suppIn').focus();
+  saveDraft();
+}
+
+/* ── TABLE ──────────────────────────────────── */
+function renderTable() {
+  const tbody   = document.getElementById('tblBody');
+  const fBranch = document.getElementById('fBranch').value;
+  const fSearch = (document.getElementById('fSearch')?.value || '').toLowerCase();
+
+  let rows = S.history.filter(r => {
+    const br = r['สาขา'] || r.branch || '';
+    if (fBranch && br !== fBranch) return false;
+    if (fSearch) {
+      const hay = [
+        r['รหัสใบรับสินค้า'], r['เลขที่บิล (Invoice)'],
+        r['Supplier (ผู้จำหน่าย)'], r['หัวข้อปัญหา'],
+        r['จัดซื้อ'], r['หมายเหตุ'],
+      ].join(' ').toLowerCase();
+      if (!hay.includes(fSearch)) return false;
+    }
+    return true;
+  });
+
+  if (!rows.length) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="14" class="py-16 text-center text-slate-400">
+          <div class="text-4xl mb-3">📦</div>
+          <p class="text-sm">ยังไม่มีข้อมูล — กรอกฟอร์มด้านบนแล้วกดบันทึก</p>
+        </td>
+      </tr>`;
+    return;
+  }
+
+  tbody.innerHTML = rows.map((r, i) => {
+    const br   = r['สาขา']                   || r.branch       || '';
+    const code = r['รหัสใบรับสินค้า']         || r.receiptCode  || '';
+    const dt   = r['วันที่รับเข้า']            || r.date         || '';
+    const inv  = r['เลขที่บิล (Invoice)']     || r.invoice      || '';
+    const sup  = r['Supplier (ผู้จำหน่าย)']   || r.supplier     || '';
+    const prob = r['หัวข้อปัญหา']             || r.problem      || '';
+    const own  = r['จัดซื้อ']                 || r.owner        || '';
+    const cat  = r['หมวด']                    || r.category     || '';
+    const pt   = r['ประเภทสินค้า']            || r.productType  || '';
+    const rmk  = r['หมายเหตุ']               || r.remark       || '';
+    const act  = r['การดำเนินการ']            || r.action       || '';
+    const ts   = r['วันที่บันทึก']            || '';
+    const bCls = BCOL[br] || 'bg-slate-100 text-slate-700';
+
+    return `<tr>
+      <td class="text-slate-400 font-mono text-[11px]">${i + 1}</td>
+      <td><span class="font-mono text-blue-700 text-[11px] font-semibold">${esc(code)}</span></td>
+      <td class="text-slate-600 whitespace-nowrap">${esc(dt)}</td>
+      <td><span class="badge ${bCls}">${esc(br)}${BRANCH[br] ? ' '+BRANCH[br] : ''}</span></td>
+      <td class="font-mono text-slate-700 whitespace-nowrap">${esc(inv)}</td>
+      <td class="max-w-[150px]"><div class="truncate" title="${esc(sup)}">${esc(sup) || dash()}</div></td>
+      <td><span class="badge bg-red-100 text-red-800">${esc(prob) || '—'}</span></td>
+      <td class="whitespace-nowrap">${esc(own) || dash()}</td>
+      <td class="whitespace-nowrap">${esc(cat) || dash()}</td>
+      <td class="max-w-[120px]"><div class="truncate" title="${esc(pt)}">${esc(pt) || dash()}</div></td>
+      <td class="max-w-[140px]"><div class="truncate" title="${esc(rmk)}">${esc(rmk) || dash()}</div></td>
+      <td class="max-w-[160px]"><div class="truncate" title="${esc(act)}">${esc(act) || dash()}</div></td>
+      <td class="text-slate-400 whitespace-nowrap text-[11px]">${esc(ts)}</td>
+      <td class="text-center whitespace-nowrap">
+        <button class="btn-edit-row" data-code="${esc(code)}" type="button">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          แก้ไข
+        </button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+/* ── EXPORT CSV ─────────────────────────────── */
+function exportCSV() {
+  if (!S.history.length) { toast('ไม่มีข้อมูลให้ Export', 'warning'); return; }
+  const hdrs = ['รหัสใบรับสินค้า','วันที่รับเข้า','สาขา','เลขที่บิล (Invoice)',
+                'Supplier (ผู้จำหน่าย)','หัวข้อปัญหา','จัดซื้อ','หมวด',
+                'ประเภทสินค้า','หมายเหตุ','การดำเนินการ','วันที่บันทึก'];
+  const rows = S.history.map(r => hdrs.map(h => (r[h] || '').toString().replace(/"/g,'""')));
+  const csv  = [hdrs, ...rows].map(r => r.map(c => `"${c}"`).join(',')).join('\r\n');
+  const blob = new Blob(['﻿' + csv], { type:'text/csv;charset=utf-8' });
+  const a    = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `receiving_log_${todayISO()}.csv` });
+  a.click();
+  toast('📊 Export CSV สำเร็จ', 'success');
+}
+
+/* ── STATUS ─────────────────────────────────── */
+function setStatus(s) {
+  const dot  = document.getElementById('statusDot');
+  const txt  = document.getElementById('statusTxt');
+  const conf = {
+    ok:      { cls:'bg-emerald-400', anim:'none', label:'เชื่อมต่อ Google Sheets แล้ว' },
+    error:   { cls:'bg-red-400',     anim:'none', label:'เชื่อมต่อไม่ได้' },
+    loading: { cls:'bg-yellow-400',  anim:'fadePulse 1.5s ease infinite', label:'กำลังเชื่อมต่อ…' },
+  }[s] || { cls:'bg-slate-400', anim:'none', label:s };
+  dot.className      = `w-2 h-2 rounded-full flex-shrink-0 ${conf.cls}`;
+  dot.style.animation = conf.anim;
+  txt.textContent    = conf.label;
+}
+
+/* ── TOAST ──────────────────────────────────── */
+function toast(msg, type = 'info') {
+  const box = document.getElementById('toastBox');
+  const el  = document.createElement('div');
+  const bg  = { success:'#059669', error:'#dc2626', warning:'#d97706', info:'#2563eb' }[type] || '#2563eb';
+  el.className = 'toast-item flex items-start gap-2.5 px-4 py-3 rounded-xl shadow-xl text-white text-sm font-medium pointer-events-auto';
+  el.style.background = bg;
+  el.innerHTML = msg;
+  box.appendChild(el);
+  setTimeout(() => { el.style.transition='opacity .4s'; el.style.opacity='0'; setTimeout(()=>el.remove(),400); }, 4500);
+}
+
+/* ── UTILS ──────────────────────────────────── */
+function esc(s)   { return (s||'').toString().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); }
+function dash()   { return '<span class="text-slate-300">—</span>'; }
+</script>
+
+</body>
+</html>
